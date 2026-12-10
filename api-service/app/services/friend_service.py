@@ -13,6 +13,7 @@ from app.models import (
 )
 from app.repositories import BookingRepository, FriendshipRepository, InvitationRepository, UserRepository
 from app.services.booking_service import BookingService
+from app.services.outbox import enqueue
 from app.services.exceptions import (
     AlreadyExistsError,
     BusinessRuleError,
@@ -104,7 +105,7 @@ class FriendService:
         if await self.bookings.get_active(friend_id, event_id):
             raise BusinessRuleError("Друг уже записан на это мероприятие")
         # Мероприятие не отменено и не прошло
-        await self.booking_service.check_bookable(friend_id, event_id)
+        event = await self.booking_service.check_bookable(friend_id, event_id)
         try:
             async with self.session.begin_nested():  # SAVEPOINT, см. send_request
                 invitation = await self.invitations.create(
@@ -112,6 +113,8 @@ class FriendService:
                 )
         except IntegrityError as exc:  # uq_event_invitations_triple
             raise AlreadyExistsError("Вы уже приглашали этого друга на это мероприятие") from exc
+        enqueue(self.session, event, "INVITATION_CREATED", [friend_id],
+                inviterName=(actor.full_name or "").strip() or actor.email)
         await self.session.commit()
         return await self.get_invitation(invitation.id)
 
@@ -137,12 +140,13 @@ class FriendService:
 
         booking = None
         if accept:
-            await self.booking_service.check_bookable(actor.id, invitation.event_id)
+            event = await self.booking_service.check_bookable(actor.id, invitation.event_id)
             booking = await self.bookings.create(
                 user_id=actor.id,
                 event_id=invitation.event_id,
                 comment=f"По приглашению: {invitation.inviter.full_name}",
             )
+            enqueue(self.session, event, "BOOKING_CREATED", [event.organizer_id], bookingId=str(booking.id))
         await self.invitations.update(
             invitation, status=InvitationStatus.ACCEPTED if accept else InvitationStatus.DECLINED
         )

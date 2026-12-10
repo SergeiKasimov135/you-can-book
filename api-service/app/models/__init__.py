@@ -14,6 +14,7 @@ from app.models.event import Event, event_categories
 from app.models.feedback import EventFeedback, FeedbackScore
 from app.models.friendship import EventInvitation, Friendship
 from app.models.location import Location
+from app.models.outbox import NotificationOutbox
 from app.models.user import User
 
 __all__ = [
@@ -32,6 +33,7 @@ __all__ = [
     "FriendshipStatus",
     "InvitationStatus",
     "Location",
+    "NotificationOutbox",
     "User",
     "UserRole",
     "event_categories",

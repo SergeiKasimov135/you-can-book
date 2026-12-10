@@ -8,6 +8,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://you_can_book:you_can_book@127.0.0.1:5432/you_can_book_db?ssl=disable"
     sql_echo: bool = False
+    kafka_bootstrap_servers: str = "localhost:29092"
+    notification_topic: str = "notification-events"
 
     # JWT: секрет подписи, алгоритм и время жизни access-токена
     jwt_secret: str = "dev-secret-change-me-at-least-32-bytes-long"

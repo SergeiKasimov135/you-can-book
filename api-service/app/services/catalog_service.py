@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Category, Event, EventStatus, Location, User
 from app.repositories import BookingRepository, CategoryRepository, EventRepository, LocationRepository
+from app.services.outbox import enqueue
 from app.services.exceptions import AlreadyExistsError, BusinessRuleError, NotFoundError
 from app.services.permissions import require_admin, require_event_manager, require_organizer
 
@@ -158,8 +159,9 @@ class CatalogService:
         require_event_manager(actor, event)
         if event.status == EventStatus.CANCELLED:
             raise BusinessRuleError("Нельзя изменить отменённое мероприятие")
+        location = event.location
         if "location_id" in fields:
-            await self.get_location(fields["location_id"])
+            location = await self.get_location(fields["location_id"])
 
         changes = {k: v for k, v in fields.items() if getattr(event, k) != v}
         if category_ids is not None:
@@ -169,9 +171,13 @@ class CatalogService:
                 changes["category_ids"] = sorted(category_ids)
         await self.events.update(event, **{k: v for k, v in changes.items() if k in fields})
 
+        event.location = location
         recipients: list[int] = []
         if _NOTIFY_FIELDS & changes.keys():
             recipients = await self.bookings.active_user_ids_for_event(event_id)
+            enqueue(self.session, event, "EVENT_RESCHEDULED", recipients,
+                    eventDate=event.event_date.astimezone(timezone.utc).isoformat(),
+                    locationName=location.name)
         await self.session.commit()
         return EventChange(event=await self.get_event(event_id), changes=changes, recipients=recipients)
 
@@ -183,6 +189,7 @@ class CatalogService:
             raise BusinessRuleError("Мероприятие уже отменено")
         await self.events.update(event, status=EventStatus.CANCELLED)
         recipients = await self.bookings.cancel_all_active_for_event(event_id)
+        enqueue(self.session, event, "EVENT_CANCELLED", recipients)
         await self.session.commit()
         return EventChange(event=event, changes={"status": EventStatus.CANCELLED}, recipients=recipients)
 
