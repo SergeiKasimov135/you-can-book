@@ -1,0 +1,1 @@
+12:{"version":1,"messageId":"8f648851-3ed2-49f7-bf38-5d1a7ee4105a","type":"EVENT_CANCELLED","occurredAt":"2030-11-10T18:00:00Z","eventId":12,"recipientUserIds":[1],"details":{"eventTitle":"Концерт"}}
