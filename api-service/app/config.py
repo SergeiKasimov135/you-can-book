@@ -8,6 +8,9 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://you_can_book:you_can_book@127.0.0.1:5432/you_can_book_db?ssl=disable"
     sql_echo: bool = False
+    recommendation_grpc_target: str = "127.0.0.1:50051"
+    recommendation_grpc_timeout_seconds: float = 3.0
+    recommendation_candidate_limit: int = 200
     kafka_bootstrap_servers: str = "localhost:29092"
     notification_topic: str = "notification-events"
 

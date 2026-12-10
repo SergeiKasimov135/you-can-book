@@ -10,3 +10,6 @@ gunicorn>=22.0
 pyjwt>=2.8
 email-validator>=2.1
 python-multipart>=0.0.9
+
+grpcio>=1.78,<2
+protobuf>=6.31.1,<7
