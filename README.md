@@ -6,6 +6,8 @@
 
 Раздел про ЛР2 — [ниже](#лр2-rest-api).
 
+ЛР4: Kafka и WebSocket-уведомления реализованы в [notification-service](notification-service/README.md). Публикацию событий из Python API ещё нужно добавить.
+
 ---
 
 ## Быстрый старт (одна команда)

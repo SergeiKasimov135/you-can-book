@@ -42,6 +42,48 @@ services:
       postgres:
         condition: service_healthy
 
+  # Один Kafka broker в режиме KRaft: внутренний адрес для сервисов и локальный для разработки.
+  kafka:
+    image: apache/kafka:3.9.1
+    hostname: kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    ports:
+      - "127.0.0.1:29092:29092"
+    networks:
+      - you-can-book-network
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:19092"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  notification:
+    build: ./notification-service
+    restart: unless-stopped
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      NOTIFICATION_TOPIC: notification-events
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me-at-least-32-bytes-long}
+    ports:
+      - "127.0.0.1:${NOTIFICATION_PORT:-8081}:8081"
+    networks:
+      - you-can-book-network
+    depends_on:
+      kafka:
+        condition: service_healthy
   # Java gRPC-сервис рекомендаций: внутри Compose доступен как recommendation:50051.
   recommendation:
     build: ./recommendation-service
