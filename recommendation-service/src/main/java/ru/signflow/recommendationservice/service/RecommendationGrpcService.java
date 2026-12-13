@@ -11,6 +11,9 @@ import org.springframework.stereotype.Service;
 import ru.signflow.recommendationservice.grpc.GetRecommendationsRequest;
 import ru.signflow.recommendationservice.grpc.GetRecommendationsResponse;
 import ru.signflow.recommendationservice.grpc.RecommendationServiceGrpc;
+import ru.signflow.recommendationservice.model.EventCandidate;
+
+import java.util.List;
 
 @Service
 public class RecommendationGrpcService extends RecommendationServiceGrpc.RecommendationServiceImplBase {
@@ -18,10 +21,16 @@ public class RecommendationGrpcService extends RecommendationServiceGrpc.Recomme
     private static final Logger log = LoggerFactory.getLogger(RecommendationGrpcService.class);
 
     private final RecommendationEngine engine;
+    private final CatalogClient catalogClient;
     private final Validator validator;
 
-    public RecommendationGrpcService(RecommendationEngine engine, Validator validator) {
+    public RecommendationGrpcService(
+            RecommendationEngine engine,
+            CatalogClient catalogClient,
+            Validator validator
+    ) {
         this.engine = engine;
+        this.catalogClient = catalogClient;
         this.validator = validator;
     }
 
@@ -46,10 +55,21 @@ public class RecommendationGrpcService extends RecommendationServiceGrpc.Recomme
             return;
         }
 
+        List<EventCandidate> candidates;
+        try {
+            candidates = catalogClient.getCandidates();
+        } catch (CatalogClient.CatalogClientException e) {
+            log.error("Failed to fetch event candidates from API service", e);
+            responseObserver.onError(Status.UNAVAILABLE
+                    .withDescription("Failed to fetch event candidates from API service")
+                    .asRuntimeException());
+            return;
+        }
+
         GetRecommendationsResponse response;
         try {
             response = GetRecommendationsResponse.newBuilder()
-                    .addAllRecommendations(engine.recommend(request))
+                    .addAllRecommendations(engine.recommend(request, candidates))
                     .build();
 
             ValidationResult responseValidation = validator.validate(response);

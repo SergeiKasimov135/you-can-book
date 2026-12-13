@@ -6,3 +6,7 @@ spring:
     server:
       port: 50051
 
+recommendation:
+  catalog:
+    api-base-url: ${API_SERVICE_BASE_URL:http://api:8000}
+
