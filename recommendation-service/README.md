@@ -44,3 +44,17 @@ API Service должен собрать статистику по броням `
 Адрес API-каталога задаётся через `API_SERVICE_BASE_URL` (по умолчанию `http://api:8000`). В Compose адрес gRPC-сервиса — `recommendation:50051`; при локальном запуске Python API — `localhost:50051`.
 
 Правила входных и выходных сообщений описаны в `.proto` через Protovalidate. При генерации Python-клиента из общего контракта нужно также предоставить импорт `buf/validate/validate.proto` и соответствующий сгенерированный Python-модуль. Сам gRPC-клиент не обязан запускать валидатор: запрос проверяется на сервере.
+
+### Python-клиент
+
+Эндпоинт `GET /api/recommendations?limit=10` принимает Bearer-токен.
+Адрес gRPC задаётся через `RECOMMENDATION_GRPC_TARGET`.
+По умолчанию для локального Python API это `localhost:50051`, а внутри Compose используется `recommendation:50051`.
+
+Из папки `api-service` можно заново сгенерировать Python-клиент из Java-схемы и запустить тесты.
+
+```powershell
+python -m pip install -r requirements-test.txt
+python -m scripts.generate_grpc
+python -m unittest discover -s tests -v
+```

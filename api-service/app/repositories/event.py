@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -21,6 +21,14 @@ class EventRepository(BaseRepository[Event]):
     async def get_with_details(self, event_id: int) -> Event | None:
         stmt = select(Event).where(Event.id == event_id).options(*_WITH_DETAILS)
         return await self.session.scalar(stmt)
+
+    async def get_available_many(self, event_ids: set[int]) -> Sequence[Event]:
+        stmt = select(Event).where(
+            Event.id.in_(event_ids),
+            Event.status == EventStatus.SCHEDULED,
+            Event.event_date >= datetime.now(timezone.utc),
+        ).options(*_WITH_DETAILS)
+        return (await self.session.scalars(stmt)).all()
 
     async def list_catalog(
         self,

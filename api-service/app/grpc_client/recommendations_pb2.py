@@ -22,26 +22,37 @@ _runtime_version.ValidateProtobufRuntimeVersion(
 _sym_db = _symbol_database.Default()
 
 
-from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
+from buf.validate import validate_pb2 as buf_dot_validate_dot_validate__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n%app/grpc_client/recommendations.proto\x12\x12recommendations.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"=\n\x11\x43\x61tegoryVisitStat\x12\x13\n\x0b\x63\x61tegory_id\x18\x01 \x01(\x03\x12\x13\n\x0bvisit_count\x18\x02 \x01(\x05\"g\n\x0e\x45ventCandidate\x12\x10\n\x08\x65vent_id\x18\x01 \x01(\x03\x12\x14\n\x0c\x63\x61tegory_ids\x18\x02 \x03(\x03\x12-\n\tstarts_at\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.Timestamp\"\xa1\x01\n\x19GetRecommendationsRequest\x12=\n\x0e\x63\x61tegory_stats\x18\x01 \x03(\x0b\x32%.recommendations.v1.CategoryVisitStat\x12\x36\n\ncandidates\x18\x02 \x03(\x0b\x32\".recommendations.v1.EventCandidate\x12\r\n\x05limit\x18\x03 \x01(\x05\"1\n\x0eRecommendation\x12\x10\n\x08\x65vent_id\x18\x01 \x01(\x03\x12\r\n\x05score\x18\x02 \x01(\x03\"Y\n\x1aGetRecommendationsResponse\x12;\n\x0frecommendations\x18\x01 \x03(\x0b\x32\".recommendations.v1.Recommendation2\x8c\x01\n\x15RecommendationService\x12s\n\x12GetRecommendations\x12-.recommendations.v1.GetRecommendationsRequest\x1a..recommendations.v1.GetRecommendationsResponseb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n%app/grpc_client/recommendations.proto\x12\x12recommendations.v1\x1a\x1b\x62uf/validate/validate.proto\"O\n\x11\x43\x61tegoryVisitStat\x12\x1c\n\x0b\x63\x61tegory_id\x18\x01 \x01(\x03\x42\x07\xbaH\x04\"\x02 \x00\x12\x1c\n\x0bvisit_count\x18\x02 \x01(\x05\x42\x07\xbaH\x04\x1a\x02(\x00\"\x95\x02\n\x19GetRecommendationsRequest\x12\xcd\x01\n\x0e\x63\x61tegory_stats\x18\x01 \x03(\x0b\x32%.recommendations.v1.CategoryVisitStatB\x8d\x01\xbaH\x89\x01\xba\x01\x85\x01\n!category_stats.unique_category_id\x12\x35\x63\x61tegory_stats must contain unique category_id values\x1a)this.map(stat, stat.category_id).unique()\x12\x16\n\x05limit\x18\x03 \x01(\x05\x42\x07\xbaH\x04\x1a\x02 \x00J\x04\x08\x02\x10\x03R\ncandidates\"C\n\x0eRecommendation\x12\x19\n\x08\x65vent_id\x18\x01 \x01(\x03\x42\x07\xbaH\x04\"\x02 \x00\x12\x16\n\x05score\x18\x02 \x01(\x03\x42\x07\xbaH\x04\"\x02(\x00\"Y\n\x1aGetRecommendationsResponse\x12;\n\x0frecommendations\x18\x01 \x03(\x0b\x32\".recommendations.v1.Recommendation2\x8c\x01\n\x15RecommendationService\x12s\n\x12GetRecommendations\x12-.recommendations.v1.GetRecommendationsRequest\x1a..recommendations.v1.GetRecommendationsResponseB@\n&ru.signflow.recommendationservice.grpcB\x14RecommendationsProtoP\x01\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'app.grpc_client.recommendations_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
-  DESCRIPTOR._loaded_options = None
-  _globals['_CATEGORYVISITSTAT']._serialized_start=94
-  _globals['_CATEGORYVISITSTAT']._serialized_end=155
-  _globals['_EVENTCANDIDATE']._serialized_start=157
-  _globals['_EVENTCANDIDATE']._serialized_end=260
-  _globals['_GETRECOMMENDATIONSREQUEST']._serialized_start=263
-  _globals['_GETRECOMMENDATIONSREQUEST']._serialized_end=424
-  _globals['_RECOMMENDATION']._serialized_start=426
-  _globals['_RECOMMENDATION']._serialized_end=475
-  _globals['_GETRECOMMENDATIONSRESPONSE']._serialized_start=477
-  _globals['_GETRECOMMENDATIONSRESPONSE']._serialized_end=566
-  _globals['_RECOMMENDATIONSERVICE']._serialized_start=569
-  _globals['_RECOMMENDATIONSERVICE']._serialized_end=709
+  _globals['DESCRIPTOR']._loaded_options = None
+  _globals['DESCRIPTOR']._serialized_options = b'\n&ru.signflow.recommendationservice.grpcB\024RecommendationsProtoP\001'
+  _globals['_CATEGORYVISITSTAT'].fields_by_name['category_id']._loaded_options = None
+  _globals['_CATEGORYVISITSTAT'].fields_by_name['category_id']._serialized_options = b'\272H\004\"\002 \000'
+  _globals['_CATEGORYVISITSTAT'].fields_by_name['visit_count']._loaded_options = None
+  _globals['_CATEGORYVISITSTAT'].fields_by_name['visit_count']._serialized_options = b'\272H\004\032\002(\000'
+  _globals['_GETRECOMMENDATIONSREQUEST'].fields_by_name['category_stats']._loaded_options = None
+  _globals['_GETRECOMMENDATIONSREQUEST'].fields_by_name['category_stats']._serialized_options = b'\272H\211\001\272\001\205\001\n!category_stats.unique_category_id\0225category_stats must contain unique category_id values\032)this.map(stat, stat.category_id).unique()'
+  _globals['_GETRECOMMENDATIONSREQUEST'].fields_by_name['limit']._loaded_options = None
+  _globals['_GETRECOMMENDATIONSREQUEST'].fields_by_name['limit']._serialized_options = b'\272H\004\032\002 \000'
+  _globals['_RECOMMENDATION'].fields_by_name['event_id']._loaded_options = None
+  _globals['_RECOMMENDATION'].fields_by_name['event_id']._serialized_options = b'\272H\004\"\002 \000'
+  _globals['_RECOMMENDATION'].fields_by_name['score']._loaded_options = None
+  _globals['_RECOMMENDATION'].fields_by_name['score']._serialized_options = b'\272H\004\"\002(\000'
+  _globals['_CATEGORYVISITSTAT']._serialized_start=90
+  _globals['_CATEGORYVISITSTAT']._serialized_end=169
+  _globals['_GETRECOMMENDATIONSREQUEST']._serialized_start=172
+  _globals['_GETRECOMMENDATIONSREQUEST']._serialized_end=449
+  _globals['_RECOMMENDATION']._serialized_start=451
+  _globals['_RECOMMENDATION']._serialized_end=518
+  _globals['_GETRECOMMENDATIONSRESPONSE']._serialized_start=520
+  _globals['_GETRECOMMENDATIONSRESPONSE']._serialized_end=609
+  _globals['_RECOMMENDATIONSERVICE']._serialized_start=612
+  _globals['_RECOMMENDATIONSERVICE']._serialized_end=752
 # @@protoc_insertion_point(module_scope)

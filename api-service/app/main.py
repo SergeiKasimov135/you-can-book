@@ -1,10 +1,15 @@
 import logging
 import time
+from contextlib import asynccontextmanager
+
+import grpc
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from app.api.routers import auth, bookings, categories, events, feedback, friends, invitations, locations, recommendations, users
+from app.config import get_settings
+from app.grpc_client.recommendations_pb2_grpc import RecommendationServiceStub
 from app.services import (
     AlreadyExistsError,
     BusinessRuleError,
@@ -16,10 +21,18 @@ from app.services import (
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("api")
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with grpc.aio.insecure_channel(get_settings().recommendation_grpc_target) as channel:
+        app.state.recommendation_stub = RecommendationServiceStub(channel)
+        yield
+
+
 # Все адреса API начинаются с /api: так nginx отличает их от статики
 app = FastAPI(
     title="You Can Book API",
     version="1.0",
+    lifespan=lifespan,
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     openapi_url="/api/openapi.json",
