@@ -4,7 +4,7 @@ import time
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
-from app.api.routers import auth, bookings, categories, events, feedback, friends, invitations, locations, users
+from app.api.routers import auth, bookings, categories, events, feedback, friends, invitations, locations, recommendations, users
 from app.services import (
     AlreadyExistsError,
     BusinessRuleError,
@@ -25,7 +25,7 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
 )
 
-for router in (auth, users, locations, categories, events, bookings, friends, invitations, feedback):
+for router in (auth, users, locations, categories, events, bookings, friends, invitations, feedback, recommendations):
     app.include_router(router.router, prefix="/api")
 
 

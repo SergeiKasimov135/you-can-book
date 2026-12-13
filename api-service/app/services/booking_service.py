@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Booking, BookingStatus, Event, EventStatus, User, UserRole
 from app.repositories import BookingRepository, EventRepository
+from app.services.outbox import enqueue
 from app.services.exceptions import BusinessRuleError, NotFoundError, PermissionDeniedError
 from app.services.permissions import require_event_manager
 
@@ -30,7 +31,7 @@ class BookingService:
         return event
 
     async def book(self, user_id: int, event_id: int, comment: str | None = None) -> Booking:
-        await self.check_bookable(user_id, event_id)
+        event = await self.check_bookable(user_id, event_id)
         try:
             # SAVEPOINT: при ошибке откатывается только этот INSERT
             async with self.session.begin_nested():
@@ -38,6 +39,7 @@ class BookingService:
         except IntegrityError as exc:
             # Гонка двух запросов: ux_bookings_active пропустит только один
             raise BusinessRuleError("У вас уже есть активная бронь на это мероприятие") from exc
+        enqueue(self.session, event, "BOOKING_CREATED", [event.organizer_id], bookingId=str(booking.id))
         await self.session.commit()
         return await self.get(booking.id)
 
@@ -55,6 +57,8 @@ class BookingService:
         if booking.status != BookingStatus.BOOKED:
             raise BusinessRuleError(f"Бронь в статусе {booking.status.value} нельзя отменить")
         await self.bookings.update(booking, status=BookingStatus.CANCELLED)
+        enqueue(self.session, booking.event, "BOOKING_CANCELLED", [booking.event.organizer_id],
+                bookingId=str(booking.id))
         await self.session.commit()
         return booking
 
