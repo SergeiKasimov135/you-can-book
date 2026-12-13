@@ -2,15 +2,17 @@
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
+from app.grpc_client.recommendations_pb2_grpc import RecommendationServiceStub
 from app.models import User, UserRole
 from app.repositories import UserRepository
 from app.security import decode_access_token
 from app.services import BookingService, CatalogService, FeedbackService, FriendService, UserService
+from app.services.recommendation_service import RecommendationService
 
 # Одна сессия на запрос: get_session открывает её до обработчика и закрывает после (yield)
 DbSession = Annotated[AsyncSession, Depends(get_session)]
@@ -36,6 +38,17 @@ def get_feedback_service(session: DbSession) -> FeedbackService:
     return FeedbackService(session)
 
 
+def get_recommendation_stub(request: Request) -> RecommendationServiceStub:
+    return request.app.state.recommendation_stub
+
+
+def get_recommendation_service(
+    session: DbSession, stub: Annotated[RecommendationServiceStub, Depends(get_recommendation_stub)]
+) -> RecommendationService:
+    return RecommendationService(session, stub)
+
+
+Recommendations = Annotated[RecommendationService, Depends(get_recommendation_service)]
 Users = Annotated[UserService, Depends(get_user_service)]
 Catalog = Annotated[CatalogService, Depends(get_catalog_service)]
 Bookings = Annotated[BookingService, Depends(get_booking_service)]

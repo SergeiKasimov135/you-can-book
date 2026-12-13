@@ -6,8 +6,7 @@ import grpc
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
-from app.api.deps import get_current_user, get_session
-from app.api.routers.recommendations import get_recommendation_stub
+from app.api.deps import get_current_user, get_recommendation_stub, get_session
 from app.grpc_client.recommendations_pb2 import GetRecommendationsResponse
 from app.main import app
 from app.repositories.event import EventRepository

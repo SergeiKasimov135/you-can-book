@@ -17,6 +17,7 @@ settings = get_settings()
 
 
 async def claim() -> Outbox | None:
+    """Временно закрепляем одну запись. Транзакция завершится до вызова Kafka."""
     async with SessionFactory.begin() as session:
         row = await session.scalar(
             select(Outbox)
@@ -43,7 +44,8 @@ async def finish(row: Outbox, error: Exception | None) -> None:
     if error is None:
         stmt = stmt.values(sent_at=func.now(), last_error=None)
     else:
-        delay = min(300, 2 ** min(row.attempts, 9))
+        # С десятой ошибки задержка составляет пять минут.
+        delay = 2 ** row.attempts if row.attempts < 9 else 300
         stmt = stmt.values(
             attempts=row.attempts + 1,
             next_attempt_at=func.now() + timedelta(seconds=delay),
@@ -57,12 +59,10 @@ async def finish(row: Outbox, error: Exception | None) -> None:
 
 async def publish(producer: AIOKafkaProducer, row: Outbox) -> None:
     try:
+        key = str(row.event_id).encode()
+        message = json.dumps(row.payload, ensure_ascii=False).encode()
         await asyncio.wait_for(
-            producer.send_and_wait(
-                settings.notification_topic,
-                key=str(row.event_id).encode(),
-                value=json.dumps(row.payload, ensure_ascii=False).encode(),
-            ),
+            producer.send_and_wait(settings.notification_topic, key=key, value=message),
             timeout=30,
         )
     except Exception as exc:
@@ -73,6 +73,15 @@ async def publish(producer: AIOKafkaProducer, row: Outbox) -> None:
         log.info("Kafka подтвердила %s", row.message_id)
 
 
+async def process_pending(producer: AIOKafkaProducer) -> None:
+    while True:
+        row = await claim()
+        if row is None:
+            await asyncio.sleep(1)
+            continue
+        await publish(producer, row)
+
+
 async def run() -> None:
     while True:
         producer = AIOKafkaProducer(
@@ -80,14 +89,8 @@ async def run() -> None:
         )
         try:
             await producer.start()
-            while True:
-                row = await claim()
-                if row is None:
-                    await asyncio.sleep(1)
-                else:
-                    await publish(producer, row)
+            await process_pending(producer)
         except Exception:
-            # Брокер, БД или миграции могут ещё не быть готовы.
             log.exception("Повторное подключение через 5 секунд")
         finally:
             await producer.stop()

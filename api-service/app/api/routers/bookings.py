@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 
 from app.api.deps import AdminUser, Bookings, CurrentUser
-from app.models import BookingStatus, UserRole
+from app.models import BookingStatus
 from app.schemas.bookings import BookingCreate, BookingOut
 from app.services import PermissionDeniedError
 from app.services.permissions import can_manage_event
@@ -34,7 +34,8 @@ async def all_bookings(
 async def get_booking(booking_id: int, user: CurrentUser, bookings: Bookings):
     booking = await bookings.get(booking_id)
     # Бронь видят владелец, организатор мероприятия и администратор
-    if booking.user_id != user.id and user.role != UserRole.ADMIN and not can_manage_event(user, booking.event):
+    is_owner = booking.user_id == user.id
+    if not is_owner and not can_manage_event(user, booking.event):
         raise PermissionDeniedError("Это чужая бронь")
     return booking
 

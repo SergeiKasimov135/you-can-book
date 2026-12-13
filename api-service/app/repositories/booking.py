@@ -1,9 +1,9 @@
 from collections.abc import Sequence
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import selectinload
 
-from app.models import Booking, BookingStatus, Event
+from app.models import Booking, BookingStatus, Event, event_categories
 from app.repositories.base import BaseRepository
 
 _WITH_EVENT = (
@@ -26,6 +26,20 @@ class BookingRepository(BaseRepository[Booking]):
             Booking.status == BookingStatus.BOOKED,
         )
         return await self.session.scalar(stmt)
+
+    async def visits_by_category(self, user_id: int) -> dict[int, int]:
+        """Сколько раз пользователь посетил мероприятия каждой категории."""
+        category_id = event_categories.c.category_id
+        query = (
+            select(category_id, func.count())
+            .select_from(Booking)
+            .join(event_categories, event_categories.c.event_id == Booking.event_id)
+            .where(Booking.user_id == user_id, Booking.status == BookingStatus.ATTENDED)
+            .group_by(category_id)
+            .order_by(category_id)
+        )
+        rows = await self.session.execute(query)
+        return dict(rows.all())
 
     async def list_filtered(
         self,

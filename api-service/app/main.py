@@ -3,7 +3,6 @@ import time
 from contextlib import asynccontextmanager
 
 import grpc
-
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
@@ -21,9 +20,12 @@ from app.services import (
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("api")
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with grpc.aio.insecure_channel(get_settings().recommendation_grpc_target) as channel:
+    # Один канал на процесс FastAPI. При выходе из async with канал закрывается.
+    target = get_settings().recommendation_grpc_target
+    async with grpc.aio.insecure_channel(target) as channel:
         app.state.recommendation_stub = RecommendationServiceStub(channel)
         yield
 
