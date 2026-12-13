@@ -2,9 +2,9 @@ package ru.signflow.recommendationservice.service;
 
 import org.springframework.stereotype.Service;
 import ru.signflow.recommendationservice.grpc.CategoryVisitStat;
-import ru.signflow.recommendationservice.grpc.EventCandidate;
 import ru.signflow.recommendationservice.grpc.GetRecommendationsRequest;
 import ru.signflow.recommendationservice.grpc.Recommendation;
+import ru.signflow.recommendationservice.model.EventCandidate;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -23,7 +23,7 @@ public class RecommendationEngine {
     private long calculateScore(EventCandidate eventCandidate, Map<Long, Integer> visitsByCategory) {
         long score = 0;
 
-        Set<Long> categoryIds = new HashSet<>(eventCandidate.getCategoryIdsList());
+        Set<Long> categoryIds = new HashSet<>(eventCandidate.categoryIds());
         for (long categoryId : categoryIds) {
             int visits = visitsByCategory.getOrDefault(categoryId, 0);
             score += visits;
@@ -32,7 +32,10 @@ public class RecommendationEngine {
         return score;
     }
 
-    public List<Recommendation> recommend(GetRecommendationsRequest request) {
+    public List<Recommendation> recommend(
+            GetRecommendationsRequest request,
+            List<EventCandidate> candidates
+    ) {
         if (request.getLimit() <= 0) {
             throw new IllegalArgumentException("Limit must be greater than zero");
         }
@@ -43,7 +46,7 @@ public class RecommendationEngine {
         }
 
         List<ScoredEvent> scoredEvents = new ArrayList<>();
-        for (EventCandidate candidate : request.getCandidatesList()) {
+        for (EventCandidate candidate : candidates) {
             scoredEvents.add(new ScoredEvent(
                     candidate, calculateScore(candidate, visitsByCategory))
             );
@@ -52,15 +55,8 @@ public class RecommendationEngine {
         Comparator<ScoredEvent> ranking = Comparator
                 .comparingLong(ScoredEvent::score)
                 .reversed()
-                .thenComparingLong(
-                        item -> item.eventCandidate().getStartsAt().getSeconds()
-                )
-                .thenComparingInt(
-                        item -> item.eventCandidate().getStartsAt().getNanos()
-                )
-                .thenComparingLong(
-                        item -> item.eventCandidate().getEventId()
-                );
+                .thenComparing(item -> item.eventCandidate().startsAt())
+                .thenComparingLong(item -> item.eventCandidate().eventId());
         scoredEvents.sort(ranking);
 
         int resultSize = Math.min(request.getLimit(), scoredEvents.size());
@@ -70,7 +66,7 @@ public class RecommendationEngine {
             ScoredEvent item = scoredEvents.get(i);
 
             recommendations.add(Recommendation.newBuilder()
-                    .setEventId(item.eventCandidate().getEventId())
+                    .setEventId(item.eventCandidate().eventId())
                     .setScore(item.score())
                     .build());
         }

@@ -1,11 +1,10 @@
 package ru.signflow.recommendationservice.service;
 
-import com.google.protobuf.Timestamp;
 import org.junit.jupiter.api.Test;
 import ru.signflow.recommendationservice.grpc.CategoryVisitStat;
-import ru.signflow.recommendationservice.grpc.EventCandidate;
 import ru.signflow.recommendationservice.grpc.GetRecommendationsRequest;
 import ru.signflow.recommendationservice.grpc.Recommendation;
+import ru.signflow.recommendationservice.model.EventCandidate;
 
 import java.time.Instant;
 import java.util.List;
@@ -18,8 +17,7 @@ class RecommendationEngineTest {
     void shouldRankCandidatesAndApplyLimit() {
         RecommendationEngine engine = new RecommendationEngine();
 
-        GetRecommendationsRequest request =
-                GetRecommendationsRequest.newBuilder()
+        GetRecommendationsRequest request = GetRecommendationsRequest.newBuilder()
                         .addCategoryStats(CategoryVisitStat.newBuilder()
                                 .setCategoryId(7)
                                 .setVisitCount(3)
@@ -28,14 +26,16 @@ class RecommendationEngineTest {
                                 .setCategoryId(12)
                                 .setVisitCount(1)
                                 .build())
-                        .addCandidates(event(1, 7, "2030-11-10T18:00:00Z"))
-                        .addCandidates(event(3, 12, "2030-11-01T18:00:00Z"))
-                        .addCandidates(event(4, 7, "2030-11-05T18:00:00Z"))
-                        .addCandidates(event(2, 7, "2030-11-05T18:00:00Z"))
                         .setLimit(3)
                         .build();
+        List<EventCandidate> candidates = List.of(
+                event(1, 7, "2030-11-10T18:00:00Z"),
+                event(3, 12, "2030-11-01T18:00:00Z"),
+                event(4, 7, "2030-11-05T18:00:00Z"),
+                event(2, 7, "2030-11-05T18:00:00Z")
+        );
 
-        List<Recommendation> result = engine.recommend(request);
+        List<Recommendation> result = engine.recommend(request, candidates);
 
         assertEquals(
                 List.of(2L, 4L, 1L),
@@ -55,13 +55,6 @@ class RecommendationEngineTest {
     ) {
         Instant instant = Instant.parse(startsAt);
 
-        return EventCandidate.newBuilder()
-                .setEventId(id)
-                .addCategoryIds(categoryId)
-                .setStartsAt(Timestamp.newBuilder()
-                        .setSeconds(instant.getEpochSecond())
-                        .setNanos(instant.getNano())
-                        .build())
-                .build();
+        return new EventCandidate(id, List.of(categoryId), instant);
     }
 }

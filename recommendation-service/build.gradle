@@ -24,6 +24,7 @@ repositories {
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter'
     implementation 'org.springframework.boot:spring-boot-starter-grpc-server'
+    implementation 'org.springframework.boot:spring-boot-starter-json'
     implementation 'io.grpc:grpc-services'
     implementation 'build.buf:protovalidate:1.3.0'
 
