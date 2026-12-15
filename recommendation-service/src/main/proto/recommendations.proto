@@ -8,23 +8,9 @@ option java_package = "ru.signflow.recommendationservice.grpc";
 option java_multiple_files = true;
 option java_outer_classname = "RecommendationsProto";
 
-message CategoryVisitStat {
-  int64 category_id = 1 [(buf.validate.field).int64.gt = 0];
-  int32 visit_count = 2 [(buf.validate.field).int32.gte = 0];
-}
-
 message GetRecommendationsRequest {
-  reserved 2;
-  reserved "candidates";
-
-  repeated CategoryVisitStat category_stats = 1 [
-    (buf.validate.field).cel = {
-      id: "category_stats.unique_category_id"
-      message: "category_stats must contain unique category_id values"
-      expression: "this.map(stat, stat.category_id).unique()"
-    }
-  ];
-  int32 limit = 3 [(buf.validate.field).int32.gt = 0];
+  int32 limit = 1 [(buf.validate.field).int32.gt = 0];
+  int64 user_id = 2 [(buf.validate.field).int64.gt = 0];
 }
 
 message Recommendation {

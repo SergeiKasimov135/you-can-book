@@ -1,60 +1,70 @@
 # Recommendation Service
 
-Java 21 + Spring Boot 4.1 gRPC-сервис для рекомендаций городских мероприятий. Сервис получает статистику посещений по gRPC, запрашивает подходящие мероприятия у API Service по HTTP, преобразует их в `EventCandidate` и ранжирует. Контракт расположен в `src/main/proto/recommendations.proto`.
+FastAPI получает ID пользователя из токена и вызывает
+`recommendations.v1.RecommendationService/GetRecommendations` с полями `user_id` и `limit`.
+Java 21 / Spring Boot читает два представления PostgreSQL через JDBC.
+
+| Представление | Данные |
+| --- | --- |
+| `public.recommendation_user_stats` | Число посещений со статусом `ATTENDED` по категориям для запрошенного пользователя |
+| `public.recommendation_candidates` | ID, дата начала и массив ID категорий будущих событий со статусом `SCHEDULED`. Для события без категорий массив пуст |
+
+Балл события равен сумме посещений по его уникальным категориям. Сначала идут
+события с большим баллом, при равенстве — более ранние, затем с меньшим ID.
+При пустой истории все баллы равны нулю. Java возвращает до `limit` пар
+`event_id` и `score`. FastAPI подгружает карточки, сохраняя порядок и пропуская
+уже недоступные события.
 
 ## Запуск
 
-```bash
-./gradlew bootRun
-```
-
-Сервер слушает порт `50051`. Для другого порта задайте переменную окружения `SPRING_GRPC_SERVER_PORT`.
-
-Образ можно собрать и запустить отдельно:
+Compose передаёт обоим сервисам общие `POSTGRES_USER` и `POSTGRES_PASSWORD`.
+Java использует режим чтения JDBC. На уровне PostgreSQL у неё те же права, что и у API.
+При запуске API применяет миграцию Alembic `0006`, которая создаёт оба представления.
 
 ```bash
-docker build -t recommendation-service .
-docker run --rm -p 50051:50051 recommendation-service
+docker compose up -d --build api recommendation nginx
 ```
 
-## Вызов
+Обновляйте оба сервиса одновременно. Старый клиент передавал статистику
+и несовместим с новым контрактом. Данные в существующем томе сохраняются.
 
-Метод `recommendations.v1.RecommendationService/GetRecommendations` принимает один запрос и возвращает один ответ. Для локальной проверки включена gRPC Reflection (`grpc-services`), поэтому `grpcurl` может прочитать контракт с сервера:
+### Локально без Compose
+
+Задайте `DATABASE_URL` для API и экспортируйте `POSTGRES_USER` и `POSTGRES_PASSWORD`
+для Java. В JDBC URL укажите фактические порт и имя базы.
 
 ```bash
-grpcurl -plaintext localhost:50051 list
+cd api-service
+python -m alembic upgrade head
+cd ../recommendation-service
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/you_can_book_db ./gradlew bootRun
 ```
 
-Пример запроса (кандидаты загружаются самим сервисом из API Service):
+## Проверка
+
+Клиент вызывает `GET /api/recommendations?limit=10` с Bearer-токеном.
+Внутренний gRPC-доступ позволяет запросить рекомендации по произвольному
+ID пользователя, поэтому порт 50051 в Compose опубликован только на localhost.
 
 ```bash
-grpcurl -plaintext -d '{"categoryStats":[{"categoryId":"7","visitCount":3},{"categoryId":"12","visitCount":1}],"limit":2}' localhost:50051 recommendations.v1.RecommendationService/GetRecommendations
+grpcurl -plaintext -d '{"userId":"7","limit":2}' localhost:50051 recommendations.v1.RecommendationService/GetRecommendations
 ```
 
-Сервис выбирает события из доступного API-каталога. В JSON Protobuf поля `int64` представлены строками.
+Ошибки валидации запроса дают `INVALID_ARGUMENT`, ошибки чтения БД —
+`UNAVAILABLE`, ошибки вычисления — `INTERNAL`. API преобразует ошибки gRPC в HTTP 503.
 
-Некорректный запрос, например `{"limit":0}`, возвращает gRPC-статус `INVALID_ARGUMENT` с описанием нарушений. Недоступность каталога API возвращает `UNAVAILABLE`; внутренние ошибки вычисления или валидатора возвращают `INTERNAL`. Подробности остаются в журнале сервера.
+После изменения `src/main/proto/recommendations.proto` скопируйте изменения в
+`api-service/app/grpc_client/recommendations.proto`, пересоберите Java
+и обновите Python-клиент из его локальной схемы.
 
-## Правила ранжирования
-
-Для каждого кандидата балл равен сумме числа посещений пользователя по его категориям. Повтор одной категории внутри кандидата учитывается один раз. Сортировка: балл по убыванию, затем ближайшая дата начала, затем ID мероприятия. Возвращаются первые `limit` результатов. При пустой истории все баллы равны нулю и порядок определяется датой и ID.
-
-API Service должен собрать статистику по броням `ATTENDED` и передать её по gRPC вместе с `limit`. Список кандидатов в запросе отсутствует. Java-сервис читает будущие мероприятия со статусом `SCHEDULED` через `GET /api/events`, возвращает только ID и баллы; API Service получает карточки мероприятий из своей БД и сохраняет порядок результата.
-
-Адрес API-каталога задаётся через `API_SERVICE_BASE_URL` (по умолчанию `http://api:8000`). В Compose адрес gRPC-сервиса — `recommendation:50051`; при локальном запуске Python API — `localhost:50051`.
-
-Правила входных и выходных сообщений описаны в `.proto` через Protovalidate. При генерации Python-клиента из общего контракта нужно также предоставить импорт `buf/validate/validate.proto` и соответствующий сгенерированный Python-модуль. Сам gRPC-клиент не обязан запускать валидатор: запрос проверяется на сервере.
-
-### Python-клиент
-
-Эндпоинт `GET /api/recommendations?limit=10` принимает Bearer-токен.
-Адрес gRPC задаётся через `RECOMMENDATION_GRPC_TARGET`.
-По умолчанию для локального Python API это `localhost:50051`, а внутри Compose используется `recommendation:50051`.
-
-Из папки `api-service` можно заново сгенерировать Python-клиент из Java-схемы и запустить тесты.
-
-```powershell
+```bash
+./gradlew test bootJar
+cd ../api-service
 python -m pip install -r requirements-test.txt
 python -m scripts.generate_grpc
 python -m unittest discover -s tests -v
 ```
+
+Для проверки фильтров и статистики выполните от владельца тестовой базы
+`psql -v ON_ERROR_STOP=1 -f tests/recommendation_views.sql` из каталога
+`api-service` с настроенным подключением к PostgreSQL. Тест откатывает вставки.

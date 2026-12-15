@@ -5,24 +5,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.grpc_client.recommendations_pb2 import GetRecommendationsRequest
 from app.grpc_client.recommendations_pb2_grpc import RecommendationServiceStub
-from app.repositories import BookingRepository, EventRepository
+from app.repositories import EventRepository
 from app.schemas.catalog import EventOut
 from app.schemas.recommendations import RecommendationOut
 
 
 class RecommendationService:
     def __init__(self, session: AsyncSession, stub: RecommendationServiceStub) -> None:
-        self.bookings = BookingRepository(session)
         self.stub = stub
         self.events = EventRepository(session)
 
     async def get_recommendations(self, user_id: int, limit: int) -> list[RecommendationOut]:
-        visits = await self.bookings.visits_by_category(user_id)
-        request = GetRecommendationsRequest(limit=limit)
-        for category_id, count in visits.items():
-            request.category_stats.add(category_id=category_id, visit_count=count)
-
-        # Java сама запрашивает каталог и возвращает ID в порядке рейтинга.
+        request = GetRecommendationsRequest(user_id=user_id, limit=limit)
         timeout = get_settings().recommendation_grpc_timeout_seconds
         call = self.stub.GetRecommendations(request, timeout=timeout)
         try:

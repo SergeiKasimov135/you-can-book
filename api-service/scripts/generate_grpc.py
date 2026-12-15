@@ -1,4 +1,4 @@
-"""Генерация клиента из recommendation-service/src/main/proto/recommendations.proto."""
+"""Генерация клиента из app/grpc_client/recommendations.proto."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -9,7 +9,7 @@ import grpc_tools
 from grpc_tools import protoc
 
 API_ROOT = Path(__file__).resolve().parents[1]
-JAVA_PROTO = API_ROOT.parent / "recommendation-service" / "src" / "main" / "proto"
+PROTO_DIR = API_ROOT / "app" / "grpc_client"
 # Buf Technologies, Inc., Apache-2.0. Схема опций из Protovalidate v1.0.0.
 VALIDATE_URL = (
     "https://raw.githubusercontent.com/bufbuild/protovalidate/v1.0.0/"
@@ -38,13 +38,13 @@ def main() -> None:
             "protoc",
             f"-I{Path(grpc_tools.__file__).parent / '_proto'}",
             f"-I{temp_dir}",
-            f"-Iapp/grpc_client={JAVA_PROTO}",
+            f"-Iapp/grpc_client={PROTO_DIR}",
             f"--python_out={API_ROOT}",
         ]
         if protoc.main([*includes, str(validate)]):
             raise SystemExit("Не удалось сгенерировать модуль Buf Validate")
         if protoc.main([
-            *includes, f"--grpc_python_out={API_ROOT}", str(JAVA_PROTO / "recommendations.proto"),
+            *includes, f"--grpc_python_out={API_ROOT}", str(PROTO_DIR / "recommendations.proto"),
         ]):
             raise SystemExit("Не удалось сгенерировать клиент рекомендаций")
         generated_validate = API_ROOT / "buf" / "validate" / "validate_pb2.py"

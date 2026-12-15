@@ -7,13 +7,16 @@ import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import ru.signflow.recommendationservice.grpc.GetRecommendationsRequest;
 import ru.signflow.recommendationservice.grpc.GetRecommendationsResponse;
 import ru.signflow.recommendationservice.grpc.RecommendationServiceGrpc;
 import ru.signflow.recommendationservice.model.EventCandidate;
+import ru.signflow.recommendationservice.repository.RecommendationRepository;
 
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class RecommendationGrpcService extends RecommendationServiceGrpc.RecommendationServiceImplBase {
@@ -21,16 +24,16 @@ public class RecommendationGrpcService extends RecommendationServiceGrpc.Recomme
     private static final Logger log = LoggerFactory.getLogger(RecommendationGrpcService.class);
 
     private final RecommendationEngine engine;
-    private final CatalogClient catalogClient;
+    private final RecommendationRepository repository;
     private final Validator validator;
 
     public RecommendationGrpcService(
             RecommendationEngine engine,
-            CatalogClient catalogClient,
+            RecommendationRepository repository,
             Validator validator
     ) {
         this.engine = engine;
-        this.catalogClient = catalogClient;
+        this.repository = repository;
         this.validator = validator;
     }
 
@@ -56,12 +59,14 @@ public class RecommendationGrpcService extends RecommendationServiceGrpc.Recomme
         }
 
         List<EventCandidate> candidates;
+        Map<Long, Long> visits;
         try {
-            candidates = catalogClient.getCandidates();
-        } catch (CatalogClient.CatalogClientException e) {
-            log.error("Failed to fetch event candidates from API service", e);
+            visits = repository.visitsByCategory(request.getUserId());
+            candidates = repository.getCandidates();
+        } catch (DataAccessException e) {
+            log.error("Failed to read recommendation views", e);
             responseObserver.onError(Status.UNAVAILABLE
-                    .withDescription("Failed to fetch event candidates from API service")
+                    .withDescription("Recommendation data unavailable")
                     .asRuntimeException());
             return;
         }
@@ -69,14 +74,9 @@ public class RecommendationGrpcService extends RecommendationServiceGrpc.Recomme
         GetRecommendationsResponse response;
         try {
             response = GetRecommendationsResponse.newBuilder()
-                    .addAllRecommendations(engine.recommend(request, candidates))
+                    .addAllRecommendations(engine.recommend(visits, candidates, request.getLimit()))
                     .build();
-
-            ValidationResult responseValidation = validator.validate(response);
-            if (!responseValidation.isSuccess()) {
-                throw new IllegalStateException("Generated invalid recommendations: " + responseValidation);
-            }
-        } catch (ValidationException | RuntimeException e) {
+        } catch (RuntimeException e) {
             log.error("Failed to calculate recommendations", e);
             responseObserver.onError(Status.INTERNAL
                     .withDescription("Failed to calculate recommendations")

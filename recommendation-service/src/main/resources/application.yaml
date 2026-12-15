@@ -1,12 +1,16 @@
 spring:
   application:
     name: recommendation-service
-
   grpc:
     server:
       port: 50051
-
-recommendation:
-  catalog:
-    api-base-url: ${API_SERVICE_BASE_URL:http://api:8000}
-
+  datasource:
+    url: jdbc:postgresql://localhost:5432/you_can_book_db
+    username: ${POSTGRES_USER:you_can_book}
+    password: ${POSTGRES_PASSWORD:you_can_book}
+    hikari:
+      read-only: true
+      connection-timeout: 1500
+  jdbc:
+    template:
+      query-timeout: 2s

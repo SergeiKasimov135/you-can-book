@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package recommendations.v1;
+
+import "buf/validate/validate.proto";
+
+option java_package = "ru.signflow.recommendationservice.grpc";
+option java_multiple_files = true;
+option java_outer_classname = "RecommendationsProto";
+
+message GetRecommendationsRequest {
+  int32 limit = 1 [(buf.validate.field).int32.gt = 0];
+  int64 user_id = 2 [(buf.validate.field).int64.gt = 0];
+}
+
+message Recommendation {
+  int64 event_id = 1 [(buf.validate.field).int64.gt = 0];
+  int64 score = 2 [(buf.validate.field).int64.gte = 0];
+}
+
+message GetRecommendationsResponse {
+  repeated Recommendation recommendations = 1;
+}
+
+service RecommendationService {
+  rpc GetRecommendations(GetRecommendationsRequest)
+      returns (GetRecommendationsResponse);
+}
